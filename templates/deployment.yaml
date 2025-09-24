@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "keycloak.fullname" . }}
+  labels:
+    app: {{ include "keycloak.name" . }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "keycloak.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "keycloak.name" . }}
+    spec:
+      initContainers:
+        - name: wait-for-db
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z {{ .Values.keycloak.database.host | quote }} {{ .Values.keycloak.database.port | quote }}; do
+                echo "waiting for database"
+                sleep 2
+              done
+      containers:
+        - name: keycloak
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["start"] #start-dev for dev mode
+          env:
+            - name: KEYCLOAK_ADMIN
+              value: {{ .Values.admin.username | quote }}
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              value: {{ .Values.admin.password | quote }}
+              #CHANGED: enable strict hostnames so each host is treated properly
+            - name: KC_HOSTNAME_STRICT
+              value: "true"
+              # CHANGED: enforce HTTPS in generated URLs and redirects
+            - name: KC_HOSTNAME_STRICT_HTTPS
+              value: "false"
+              # CHANGED: user-facing hostname
+            - name: KC_HOSTNAME
+              value: {{ .Values.ingress.userHost }}
+              # CHANGED: admin console hostname
+            - name: KC_HOSTNAME_ADMIN
+              value: {{ .Values.ingress.adminHost }}
+              # CHANGED: use "edge" proxy mode for ALB TLS termination
+            - name: KC_PROXY
+              value: "passthrough" #passthrough for dev mode
+              # CHANGED: explicitly enable HTTP (Keycloak will sit behind ALB)
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_HTTP_PORT
+              value: "8080"
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL_HOST
+              value: {{ .Values.keycloak.database.host | quote }}
+            - name: KC_DB_URL_PORT
+              value: {{ .Values.keycloak.database.port | quote }}
+            - name: KC_DB_URL_DATABASE
+              value: {{ .Values.keycloak.database.database | quote }}
+            - name: KC_DB_USERNAME
+              value: {{ .Values.keycloak.database.user | quote }}
+            - name: KC_DB_PASSWORD
+              value: {{ .Values.keycloak.database.password | quote }}
+          ports:
+            - containerPort: {{ .Values.service.port }}

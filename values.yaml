@@ -1,0 +1,65 @@
+# Number of Keycloak replicas
+replicaCount: 1
+
+image:
+  repository: quay.io/keycloak/keycloak
+  tag: "22.0.1"
+  pullPolicy: IfNotPresent
+
+admin:
+  username: admin
+  password: admin
+
+service:
+  type: NodePort # used to be ClusterIP but that caused issues with ALB Ingress
+  port: 8080
+
+# Configure ingress for public and admin
+ingress:
+  enabled: true
+  className: alb # Use your ALB ingress class ############################################
+  # You already define these, so keep them:
+  userHost: keycloak.local
+  adminHost: admin.keycloak.local
+  #################ALB Annotations###################################################################
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    # alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    alb.ingress.kubernetes.io/group.name: shared-ingress
+    alb.ingress.kubernetes.io/healthcheck-path: /
+    alb.ingress.kubernetes.io/healthcheck-port: "8080"
+    # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:123456789012:certificate/your-certificate-id
+    #alb.ingress.kubernetes.io/subnets: subnet-abcde123,subnet-bcdef234 # Your public subnets
+    #alb.ingress.kubernetes.io/security-groups: sg-0123456789abcdef0 # Your ALB security group
+
+# Enable PostgreSQL subchart
+postgresql:
+  primary:
+      persistence:
+        enabled: true
+        storageClass: gp2   # must match your existing SC
+        size: 8Gi   
+  enabled: true
+  auth:
+    username: keycloak
+    password: keycloakpass
+    database: keycloakdb
+
+# Keycloak DB connection details (used in your deployment template)
+keycloak:
+  database:
+    host: "keycloak-postgresql" # Service name from the PostgreSQL subchart
+    port: 5432
+    user: keycloak
+    password: keycloakpass
+    database: keycloakdb
+  hostname: keycloak.local
+  hostnameAdmin: admin.keycloak.local
+  extraEnv:
+    - name: KEYCLOAK_FRONTEND_URL
+      value: "http://admin.keycloak.local"
+
+
+resources: {}

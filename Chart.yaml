@@ -1,0 +1,12 @@
+#metadata(name,version)
+apiVersion: v2
+name: keycloak
+description: A Helm chart to deploy Keycloak with two ingress hosts (admin & user)
+type: application
+version: 0.1.0
+appVersion: "22.0.1"
+dependencies:
+  - name: postgresql
+    version: 16.7.*
+    repository: "oci://registry-1.docker.io/bitnamicharts"
+    condition: postgresql.enabled
